@@ -52,9 +52,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
-    TODAY(R.string.tab_today, Icons.Rounded.Today),
     TODO(R.string.tab_todo, Icons.Rounded.Checklist),
     CALENDAR(R.string.tab_calendar, Icons.Rounded.CalendarMonth),
+    TODAY(R.string.tab_today, Icons.Rounded.Today),
     BADGES(R.string.tab_badges, Icons.Rounded.EmojiEvents),
     DISCOVER(R.string.tab_discover, Icons.Rounded.Explore),
 }
@@ -132,7 +132,7 @@ fun AppNavigation(onboardingDone: Boolean, navController: NavHostController = re
 
 @Composable
 private fun HomeScreen(navController: NavHostController) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(Tab.TODAY.ordinal) }
     Scaffold(
         bottomBar = {
             NavigationBar {
