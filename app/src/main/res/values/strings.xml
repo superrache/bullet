@@ -42,6 +42,7 @@
     <string name="cd_previous">Précédent</string>
     <string name="cd_reorder">Réorganiser</string>
     <string name="cd_share">Partager</string>
+    <string name="action_nothing_today">Rien aujourd\'hui</string>
     <string name="cd_record_zero">Noter zéro aujourd\'hui</string>
     <string name="cd_undo_done">Annuler « fait »</string>
 
@@ -219,6 +220,23 @@
     <string name="hint_limit">Tu notes combien ; la journée est réussie si tu restes sous ton maximum. Le total de la période s\'affiche dans les statistiques.</string>
     <string name="hint_start_binary">Chaque jour : succès ou échec, un simple tap quand c\'est fait.</string>
     <string name="hint_start_quantity">Tu comptes (verres d\'eau, repas végétariens, pages…) ; la journée est réussie quand tu atteins ton minimum. Le total de la période s\'affiche dans les statistiques.</string>
+    <string name="hint_start_tasks">Chaque tâche cochée dans ta liste « À faire » compte pour le jour où tu la coches ; la journée est réussie quand tu atteins ton minimum.</string>
+    <string name="field_counts_tasks">Compter mes tâches « À faire »</string>
+    <string name="field_counts_tasks_hint">Le nombre se remplit tout seul quand tu coches des tâches de ta liste.</string>
+    <string name="entry_tasks_count">Tâches faites : %1$s</string>
+    <string name="entry_tasks_hint">Calculé depuis ta liste « À faire » : coche ou décoche des tâches pour le modifier.</string>
+    <string name="todo_title">À faire</string>
+    <string name="todo_add_hint">Ajouter une tâche…</string>
+    <string name="todo_add">Ajouter la tâche</string>
+    <string name="todo_empty">Rien à faire pour l\'instant. Note ici ce que tu veux accomplir.</string>
+    <string name="todo_archive">Archiver la tâche</string>
+    <string name="todo_archive_done">Archiver les faites (%1$d)</string>
+    <string name="todo_archives">Archives (%1$d)</string>
+    <string name="todo_archives_title">Tâches archivées</string>
+    <string name="todo_archives_hint">Les tâches archivées comptent toujours pour tes objectifs. Supprimer une tâche faite la retire aussi de ce compte.</string>
+    <string name="todo_archives_empty">Aucune tâche archivée.</string>
+    <string name="todo_restore">Remettre dans la liste</string>
+    <string name="todo_delete">Supprimer définitivement</string>
     <string name="hint_start_duration">Tu notes tes minutes ; la journée est réussie quand tu atteins ton minimum. Le total de la période s\'affiche dans les statistiques.</string>
     <string name="field_unit">Unité</string>
     <string name="field_unit_hint">verres, pages…</string>

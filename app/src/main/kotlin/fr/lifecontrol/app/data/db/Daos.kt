@@ -162,3 +162,27 @@ interface CardDao {
     @Query("DELETE FROM card")
     suspend fun clear()
 }
+
+@Dao
+interface TodoDao {
+    @Query("SELECT * FROM todo ORDER BY sort_order, created_at")
+    fun observeAll(): Flow<List<TodoEntity>>
+
+    @Query("SELECT * FROM todo ORDER BY sort_order, created_at")
+    suspend fun getAll(): List<TodoEntity>
+
+    @Query("SELECT * FROM todo WHERE id = :id")
+    suspend fun get(id: String): TodoEntity?
+
+    @Query("SELECT COALESCE(MAX(sort_order), -1) FROM todo")
+    suspend fun maxSortOrder(): Int
+
+    @Upsert
+    suspend fun upsert(todo: TodoEntity)
+
+    @Upsert
+    suspend fun upsertAll(todos: List<TodoEntity>)
+
+    @Query("DELETE FROM todo WHERE id = :id")
+    suspend fun delete(id: String)
+}

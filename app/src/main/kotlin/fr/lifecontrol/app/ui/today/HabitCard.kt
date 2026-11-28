@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Remove
@@ -167,6 +168,30 @@ private fun QuickControl(
 ) {
     val statusColors = LocalStatusColors.current
     when {
+        habit.countsTasks -> {
+            // Valeur calculée depuis la liste « À faire » : rien à saisir ici.
+            val count = state.entry?.quantity ?: 0.0
+            val target = state.threshold
+            val reached = state.status == DayStatus.SUCCESS
+            Row(
+                Modifier.clickable(onClick = onOpen).padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (reached) Icons.Rounded.Check else Icons.Rounded.Checklist,
+                    contentDescription = null,
+                    tint = if (reached) statusColors.success else habitColor,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    Fmt.number(count) + (target?.let { " / " + Fmt.number(it) }.orEmpty()),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (reached) statusColors.success else Color.Unspecified,
+                )
+            }
+        }
         habit.trackingMode == TrackingMode.BINARY && habit.direction == Direction.START -> {
             val done = state.entry?.done == true
             FilledIconButton(
@@ -208,30 +233,60 @@ private fun QuickControl(
         }
         else -> {
             val quantity = state.entry?.quantity
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { onIncrement(-habit.step) }, enabled = (quantity ?: 0.0) > 0.0) {
-                    Icon(Icons.Rounded.Remove, stringResource(R.string.cd_decrement))
+            // Arrêter / Limiter : rien de saisi aujourd'hui ≠ « 0 » saisi.
+            val notFilled = quantity == null && habit.direction != Direction.START
+            val succeeded = quantity != null && habit.direction != Direction.START && state.status == DayStatus.SUCCESS
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalIconButton(onClick = { onIncrement(-habit.step) }, enabled = (quantity ?: 0.0) > 0.0) {
+                        Icon(Icons.Rounded.Remove, stringResource(R.string.cd_decrement))
+                    }
+                    Row(
+                        Modifier
+                            .widthIn(min = 48.dp)
+                            .clickable(onClick = onOpen)
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        if (succeeded) {
+                            Icon(
+                                Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = statusColors.success,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(2.dp))
+                        }
+                        Text(
+                            quantity?.let { if (habit.trackingMode == TrackingMode.DURATION) Fmt.minutes(it) else Fmt.number(it) }
+                                ?: "–",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                succeeded -> statusColors.success
+                                quantity == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                else -> Color.Unspecified
+                            },
+                        )
+                    }
+                    FilledTonalIconButton(onClick = { onIncrement(habit.step) }) {
+                        Icon(Icons.Rounded.Add, stringResource(R.string.cd_increment))
+                    }
                 }
-                val zeroShortcut = quantity == null && habit.direction != Direction.START
-                val zeroLabel = stringResource(R.string.cd_record_zero)
-                Box(
-                    Modifier
-                        .widthIn(min = 48.dp)
-                        .clickable(onClick = if (zeroShortcut) ({ onIncrement(0.0) }) else onOpen)
-                        .padding(horizontal = 4.dp)
-                        .then(if (zeroShortcut) Modifier.semantics { contentDescription = zeroLabel } else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        quantity?.let { if (habit.trackingMode == TrackingMode.DURATION) Fmt.minutes(it) else Fmt.number(it) }
-                            ?: if (zeroShortcut) "0 ?" else "–",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (zeroShortcut) statusColors.success else Color.Unspecified,
+                if (notFilled) {
+                    val zeroLabel = stringResource(R.string.cd_record_zero)
+                    FilterChip(
+                        selected = false,
+                        onClick = { onIncrement(0.0) },
+                        label = { Text(stringResource(R.string.action_nothing_today)) },
+                        leadingIcon = { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = statusColors.success,
+                            iconColor = statusColors.success,
+                        ),
+                        modifier = Modifier.semantics { contentDescription = zeroLabel },
                     )
-                }
-                FilledTonalIconButton(onClick = { onIncrement(habit.step) }) {
-                    Icon(Icons.Rounded.Add, stringResource(R.string.cd_increment))
                 }
             }
         }

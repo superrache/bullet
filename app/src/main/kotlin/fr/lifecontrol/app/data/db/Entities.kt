@@ -30,6 +30,8 @@ data class HabitEntity(
     @ColumnInfo(name = "archived_at") @Serializable(with = NullableLocalDateSerializer::class) val archivedAt: LocalDate?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** Objectif calculé depuis la liste « À faire » (absent des exports antérieurs). */
+    @ColumnInfo(name = "counts_tasks", defaultValue = "0") val countsTasks: Boolean = false,
 )
 
 @Serializable
@@ -160,3 +162,19 @@ data class CardEntity(
         fun dailyId(day: String) = "day-$day"
     }
 }
+
+/**
+ * Élément de la liste « À faire ». [doneOn] est le jour logique où la tâche a été cochée (null = pas faite) ;
+ * [archivedAt] la retire de la liste sans l'effacer (elle compte toujours pour les objectifs « tâches »).
+ */
+@Serializable
+@Entity(tableName = "todo")
+data class TodoEntity(
+    @PrimaryKey val id: String,
+    val text: String,
+    @ColumnInfo(name = "done_on") @Serializable(with = NullableLocalDateSerializer::class) val doneOn: LocalDate?,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long?,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)

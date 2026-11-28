@@ -53,6 +53,11 @@ data class Habit(
     val goals: List<Goal>,
     /** Pas d'incrément proposé à la saisie (quantité / minutes). */
     val step: Double = 1.0,
+    /**
+     * Objectif « tâches » : la quantité du jour est le nombre de tâches de la liste « À faire » cochées ce jour-là,
+     * calculée automatiquement (toujours [Direction.START] + [TrackingMode.QUANTITY]).
+     */
+    val countsTasks: Boolean = false,
 ) {
     init {
         require(goals.isNotEmpty()) { "A habit needs at least one goal" }

@@ -155,7 +155,7 @@ open class AppJourneyTest {
             shot("05_badge_unlocked")
             compose.onNodeWithText("Fermer").performClick()
 
-            // Cigarette : « 0 ? » note une journée sans tabac en un geste.
+            // Cigarette : « Rien aujourd'hui » note une journée sans tabac en un geste.
             compose.onNodeWithContentDescription("Noter zéro aujourd'hui").performClick()
             waitForText("2 / 2 objectifs tenus")
             repeat(5) {

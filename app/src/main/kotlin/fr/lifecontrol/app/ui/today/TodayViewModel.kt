@@ -9,6 +9,8 @@ import fr.lifecontrol.app.data.repository.BadgeService
 import fr.lifecontrol.app.data.repository.BadgeView
 import fr.lifecontrol.app.data.repository.HabitRepository
 import fr.lifecontrol.app.data.repository.JournalRepository
+import fr.lifecontrol.app.data.repository.Todo
+import fr.lifecontrol.app.data.repository.TodoRepository
 import fr.lifecontrol.app.data.repository.Trigger
 import fr.lifecontrol.domain.eval.DayStatusEvaluator
 import fr.lifecontrol.domain.model.DayStatus
@@ -36,6 +38,8 @@ data class HabitCardState(
     val streak: Streak,
     /** Avancement du jour pour « commencer » en quantité / durée (0..1). */
     val dayProgress: Float?,
+    /** Seuil de l'objectif en vigueur ce jour-là. */
+    val threshold: Double? = null,
 )
 
 data class TodayUiState(
@@ -47,6 +51,9 @@ data class TodayUiState(
     val nearestBadge: BadgeView?,
     val triggers: List<Trigger>,
     val hasHabits: Boolean,
+    /** Liste « À faire » affichée (hors archives). */
+    val todos: List<Todo> = emptyList(),
+    val archivedTodos: List<Todo> = emptyList(),
 ) {
     val isToday: Boolean get() = date == today
     val successCount: Int get() = scheduled.count { it.status == DayStatus.SUCCESS }
@@ -63,6 +70,7 @@ class TodayViewModel @Inject constructor(
     private val journalRepository: JournalRepository,
     private val habitRepository: HabitRepository,
     private val catalogRepository: CatalogRepository,
+    private val todoRepository: TodoRepository,
     badgeService: BadgeService,
 ) : ViewModel() {
 
@@ -78,7 +86,8 @@ class TodayViewModel @Inject constructor(
         journalRepository.journal.filterNotNull(),
         selectedDate,
         badgeService.badges,
-    ) { journal, selected, badges ->
+        todoRepository.todos,
+    ) { journal, selected, badges, todos ->
         val date = selected?.coerceAtMost(journal.today) ?: journal.today
         val cards = journal.activeHabits
             .filter { it.isActiveOn(date) }
@@ -91,6 +100,7 @@ class TodayViewModel @Inject constructor(
                     status = history.status(date),
                     entry = entry,
                     streak = history.streak,
+                    threshold = goal.threshold,
                     dayProgress = if (habit.direction == Direction.START && habit.trackingMode != TrackingMode.BINARY) {
                         ((entry?.quantity ?: 0.0) / (goal.threshold ?: 1.0)).toFloat().coerceIn(0f, 1f)
                     } else {
@@ -109,6 +119,8 @@ class TodayViewModel @Inject constructor(
                 .maxWithOrNull(compareBy<BadgeView> { it.fraction }.thenByDescending { it.nextTarget ?: 0 }),
             triggers = journal.triggers,
             hasHabits = journal.activeHabits.isNotEmpty(),
+            todos = todos.filter { !it.archived },
+            archivedTodos = todos.filter { it.archived }.reversed(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -150,7 +162,7 @@ class TodayViewModel @Inject constructor(
     ) = change(habit) { entry ->
         entry.copy(
             done = done,
-            quantity = quantity,
+            quantity = quantity.takeUnless { habit.countsTasks },
             note = note?.trim()?.take(MAX_NOTE)?.ifBlank { null },
             mood = mood,
             triggerId = triggerId,
@@ -160,6 +172,44 @@ class TodayViewModel @Inject constructor(
     fun clear(habit: Habit) {
         val date = uiState.value?.date ?: return
         viewModelScope.launch { habitRepository.deleteEntry(habit.id, date) }
+    }
+
+    fun addTodo(text: String) {
+        viewModelScope.launch { todoRepository.add(text) }
+    }
+
+    /** Coche la tâche pour le jour affiché, ou la décoche. Fête un objectif « tâches » qui vient d'être atteint. */
+    fun toggleTodo(todo: Todo) {
+        val state = uiState.value ?: return
+        val date = state.date
+        viewModelScope.launch {
+            val journal = journalRepository.journal.value
+            val delta = if (todo.isDone) -1.0 else 1.0
+            val reached = journal != null && journal.activeHabits.any { habit ->
+                if (!habit.countsTasks) return@any false
+                val doneOn = todo.doneOn ?: date
+                val entry = journal.history(habit.id)?.entry(doneOn)
+                val before = DayStatusEvaluator.evaluate(habit, doneOn, entry, journal.today)
+                val count = ((entry?.quantity ?: 0.0) + delta).takeIf { it > 0 }
+                val base = entry ?: Entry(id = "", habitId = habit.id, date = doneOn)
+                val after = DayStatusEvaluator.evaluate(habit, doneOn, base.copy(quantity = count), journal.today)
+                after == DayStatus.SUCCESS && before != DayStatus.SUCCESS
+            }
+            todoRepository.setDone(todo.id, if (todo.isDone) null else date)
+            if (reached) events.send(TodayEvent.Celebrate)
+        }
+    }
+
+    fun archiveTodo(todo: Todo, archived: Boolean = true) {
+        viewModelScope.launch { todoRepository.setArchived(todo.id, archived) }
+    }
+
+    fun archiveDoneTodos() {
+        viewModelScope.launch { todoRepository.archiveDone() }
+    }
+
+    fun deleteTodo(todo: Todo) {
+        viewModelScope.launch { todoRepository.delete(todo.id) }
     }
 
     fun move(habit: Habit, offset: Int) {

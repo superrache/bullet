@@ -18,9 +18,9 @@ class Converters {
     entities = [
         HabitEntity::class, GoalEntity::class, EntryEntity::class, TriggerEntity::class,
         ReminderEntity::class, BadgeUnlockEntity::class, ContentReadEntity::class,
-        CardEntity::class,
+        CardEntity::class, TodoEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -31,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun badgeDao(): BadgeDao
     abstract fun cardDao(): CardDao
+    abstract fun todoDao(): TodoDao
 
     companion object {
         const val NAME = "life-control.db"

@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +62,7 @@ import fr.lifecontrol.domain.badge.BadgeUnit
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @HiltViewModel
 class BadgesViewModel @Inject constructor(badgeService: BadgeService) : ViewModel() {
@@ -109,7 +113,8 @@ fun BadgesScreen(
     val badges by viewModel.badges.collectAsStateWithLifecycle()
     val cards by cardsViewModel.cards.collectAsStateWithLifecycle()
     val generatingCards by cardsViewModel.generating.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf(BadgeFilter.ALL) }
     var selected by remember { mutableStateOf<BadgeView?>(null) }
 
@@ -125,16 +130,25 @@ fun BadgesScreen(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_badges)) }) },
     ) { padding ->
         Column(Modifier.padding(top = padding.calculateTopPadding())) {
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.badges_tab_badges)) })
+            PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
                 Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
+                    selected = pagerState.currentPage == 0,
+                    onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
+                    text = { Text(stringResource(R.string.badges_tab_badges)) },
+                )
+                Tab(
+                    selected = pagerState.currentPage == 1,
+                    onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                     text = { Text(stringResource(R.string.badges_tab_cards, cards.count { it.isReady })) },
                 )
             }
             val gridPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)
-            if (tab == 1) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f),
+                beyondViewportPageCount = 1,
+            ) { page ->
+            if (page == 1) {
                 CardsCollection(cards, generatingCards, cardsViewModel::retry, gridPadding)
             } else LazyVerticalGrid(
                 columns = GridCells.Adaptive(108.dp),
@@ -221,6 +235,7 @@ fun BadgesScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

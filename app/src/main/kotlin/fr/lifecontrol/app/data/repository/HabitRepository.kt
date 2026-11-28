@@ -39,6 +39,8 @@ data class HabitDraft(
     val passiveMode: Boolean,
     val frequency: Frequency,
     val threshold: Double?,
+    /** Objectif « tâches » (liste « À faire ») : impose « commencer » + nombre. */
+    val countsTasks: Boolean = false,
 )
 
 /** Une autre habitude porte déjà ce nom ou vient du même modèle du catalogue. */
@@ -53,6 +55,9 @@ internal fun normalizeHabitName(name: String): String =
         .lowercase()
 
 data class Trigger(val id: String, val label: String)
+
+/** Unité enregistrée pour un objectif « tâches ». */
+const val TASKS_UNIT = "tâches"
 
 /** Rappel d'une habitude (F-23). */
 data class Reminder(val id: String, val habitId: String, val timeMinutes: Int, val daysMask: Int, val enabled: Boolean)
@@ -131,10 +136,10 @@ class HabitRepository @Inject constructor(
             name = draft.name.trim(),
             emoji = draft.emoji,
             colorIndex = draft.colorIndex,
-            direction = draft.direction.name,
-            trackingMode = draft.trackingMode.name,
-            unit = draft.unit?.trim()?.ifBlank { null },
-            step = draft.step,
+            direction = if (draft.countsTasks) Direction.START.name else draft.direction.name,
+            trackingMode = if (draft.countsTasks) TrackingMode.QUANTITY.name else draft.trackingMode.name,
+            unit = if (draft.countsTasks) TASKS_UNIT else draft.unit?.trim()?.ifBlank { null },
+            step = if (draft.countsTasks) 1.0 else draft.step,
             startDate = draft.startDate,
             unitCostCents = draft.unitCostCents,
             baselinePerDay = draft.baselinePerDay,
@@ -144,6 +149,7 @@ class HabitRepository @Inject constructor(
             archivedAt = existing?.archivedAt,
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
+            countsTasks = draft.countsTasks,
         )
         habitDao.replaceHabit(entity, goals.map { it.toEntity(UUID.randomUUID().toString(), id) })
         id

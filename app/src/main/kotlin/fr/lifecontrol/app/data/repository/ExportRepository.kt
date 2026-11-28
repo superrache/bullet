@@ -10,6 +10,7 @@ import fr.lifecontrol.app.data.db.EntryEntity
 import fr.lifecontrol.app.data.db.GoalEntity
 import fr.lifecontrol.app.data.db.HabitEntity
 import fr.lifecontrol.app.data.db.ReminderEntity
+import fr.lifecontrol.app.data.db.TodoEntity
 import fr.lifecontrol.app.data.db.TriggerEntity
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -45,6 +46,8 @@ data class ExportFile(
     /** Cartes à collectionner (contenu sans les images, retéléchargées au besoin). Absent des exports antérieurs. */
     val collectibleCards: List<CardEntity> = emptyList(),
     val settings: ExportedSettings? = null,
+    /** Liste « À faire ». Absente des exports antérieurs. */
+    val todos: List<TodoEntity> = emptyList(),
 )
 
 enum class ImportMode { REPLACE, MERGE }
@@ -70,6 +73,7 @@ class ExportRepository @Inject constructor(
             badgeUnlocks = db.badgeDao().getUnlocks(),
             contentRead = db.badgeDao().getContentRead(),
             collectibleCards = db.cardDao().getAll(),
+            todos = db.todoDao().getAll(),
             settings = ExportedSettings(
                 s.firstName, s.currency, s.dayStartHour, s.firstDayOfWeek.value, s.theme.name, s.dynamicColor,
                 s.eveningReminderEnabled, s.eveningReminderMinutes,
@@ -134,6 +138,7 @@ class ExportRepository @Inject constructor(
         db.badgeDao().insertUnlocks(file.badgeUnlocks)
         db.badgeDao().insertContentRead(file.contentRead)
         db.cardDao().insertAll(file.collectibleCards)
+        db.todoDao().upsertAll(file.todos)
     }
 
     /** Fusion : la donnée la plus récente gagne (updatedAt). */
@@ -165,6 +170,8 @@ class ExportRepository @Inject constructor(
         db.badgeDao().insertUnlocks(file.badgeUnlocks)
         db.badgeDao().insertContentRead(file.contentRead)
         db.cardDao().insertAll(file.collectibleCards)
+        val localTodos = db.todoDao().getAll().associateBy { it.id }
+        db.todoDao().upsertAll(file.todos.filter { t -> localTodos[t.id]?.let { t.updatedAt > it.updatedAt } ?: true })
     }
 
     suspend fun deleteAll() {

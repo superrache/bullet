@@ -209,13 +209,28 @@ fun HabitEditScreen(
                     }
             }
             Text(
-                stringResource(modeHint(form.direction, form.trackingMode)),
+                stringResource(if (form.countsTasks) R.string.hint_start_tasks else modeHint(form.direction, form.trackingMode)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
 
-            if (form.trackingMode != TrackingMode.BINARY) {
+            if (form.allowsTasks) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.field_counts_tasks), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.field_counts_tasks_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = form.countsTasks, onCheckedChange = { v -> viewModel.update { it.copy(countsTasks = v) } })
+                }
+            }
+
+            if (form.trackingMode != TrackingMode.BINARY && !form.countsTasks) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (form.trackingMode == TrackingMode.QUANTITY) {
@@ -247,7 +262,11 @@ fun HabitEditScreen(
                     label = {
                         Text(
                             stringResource(if (form.direction == Direction.LIMIT) R.string.field_threshold_max else R.string.field_threshold_min) +
-                                if (form.trackingMode == TrackingMode.DURATION) " (min)" else form.unit.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty(),
+                                when {
+                                    form.countsTasks -> " (tâches)"
+                                    form.trackingMode == TrackingMode.DURATION -> " (min)"
+                                    else -> form.unit.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                                },
                         )
                     },
                     isError = FormError.THRESHOLD in errors,

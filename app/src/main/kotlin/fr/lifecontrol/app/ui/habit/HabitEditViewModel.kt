@@ -57,6 +57,8 @@ data class HabitForm(
     val baseline: String = "",
     val motivation: String = "",
     val passiveMode: Boolean = false,
+    /** Objectif « tâches » : compte les tâches cochées de la liste « À faire ». */
+    val countsTasks: Boolean = false,
     val reminders: List<Reminder> = emptyList(),
     val isNew: Boolean = true,
     val loaded: Boolean = false,
@@ -65,6 +67,9 @@ data class HabitForm(
         get() = direction == Direction.LIMIT || (direction == Direction.START && trackingMode != TrackingMode.BINARY)
 
     val allowsCost: Boolean get() = direction != Direction.START
+
+    /** L'option « tâches » n'existe que pour « commencer » + nombre. */
+    val allowsTasks: Boolean get() = direction == Direction.START && trackingMode == TrackingMode.QUANTITY
 }
 
 enum class FormError { NAME, THRESHOLD, DAYS }
@@ -143,6 +148,7 @@ class HabitEditViewModel @Inject constructor(
                         baseline = existing.baselinePerDay?.let(Fmt::number).orEmpty(),
                         motivation = existing.motivation.orEmpty(),
                         passiveMode = existing.passiveMode,
+                        countsTasks = existing.countsTasks,
                         reminders = habitRepository.remindersFor(existing.id),
                         isNew = false,
                         loaded = true,
@@ -186,6 +192,7 @@ class HabitEditViewModel @Inject constructor(
             if (f.direction == Direction.LIMIT && f.trackingMode == TrackingMode.BINARY) f = f.copy(trackingMode = TrackingMode.QUANTITY)
             if (f.direction != Direction.START && f.frequencyKind == FrequencyKind.TIMES_PER_WEEK) f = f.copy(frequencyKind = FrequencyKind.DAILY)
             if (f.direction == Direction.START) f = f.copy(passiveMode = false)
+            if (!f.allowsTasks) f = f.copy(countsTasks = false)
             f
         }
         _errors.value = emptySet()
@@ -251,6 +258,7 @@ class HabitEditViewModel @Inject constructor(
             passiveMode = f.passiveMode,
             frequency = frequency,
             threshold = if (f.needsThreshold) f.threshold.toNumber() else null,
+            countsTasks = f.countsTasks,
         )
         viewModelScope.launch {
             duplicateCheck?.join()

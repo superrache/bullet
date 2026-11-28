@@ -78,6 +78,7 @@ fun TodayScreen(
     var reorder by remember { mutableStateOf(false) }
     var celebration by remember { mutableIntStateOf(0) }
     var slip by remember { mutableStateOf<TodayEvent.Slip?>(null) }
+    var showTodoArchive by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.eventFlow.collect { event ->
@@ -213,6 +214,27 @@ fun TodayScreen(
                         }
                     }
                 }
+                item(key = "todo") {
+                    TodoSection(
+                        todos = s.todos,
+                        archivedCount = s.archivedTodos.size,
+                        onAdd = viewModel::addTodo,
+                        onToggle = viewModel::toggleTodo,
+                        onArchive = { viewModel.archiveTodo(it) },
+                        onArchiveDone = viewModel::archiveDoneTodos,
+                        onOpenArchive = { showTodoArchive = true },
+                        modifier = Modifier.padding(top = 12.dp).animateItem(),
+                    )
+                }
+            }
+
+            if (showTodoArchive) {
+                TodoArchiveSheet(
+                    archived = s.archivedTodos,
+                    onDismiss = { showTodoArchive = false },
+                    onRestore = { viewModel.archiveTodo(it, archived = false) },
+                    onDelete = viewModel::deleteTodo,
+                )
             }
 
             val sheetCard = s.scheduled.plus(s.unscheduled).firstOrNull { it.habit.id == sheetHabitId }
