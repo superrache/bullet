@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Remove
@@ -168,30 +167,6 @@ private fun QuickControl(
 ) {
     val statusColors = LocalStatusColors.current
     when {
-        habit.countsTasks -> {
-            // Valeur calculée depuis la liste « À faire » : rien à saisir ici.
-            val count = state.entry?.quantity ?: 0.0
-            val target = state.threshold
-            val reached = state.status == DayStatus.SUCCESS
-            Row(
-                Modifier.clickable(onClick = onOpen).padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    if (reached) Icons.Rounded.Check else Icons.Rounded.Checklist,
-                    contentDescription = null,
-                    tint = if (reached) statusColors.success else habitColor,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    Fmt.number(count) + (target?.let { " / " + Fmt.number(it) }.orEmpty()),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (reached) statusColors.success else Color.Unspecified,
-                )
-            }
-        }
         habit.trackingMode == TrackingMode.BINARY && habit.direction == Direction.START -> {
             val done = state.entry?.done == true
             FilledIconButton(

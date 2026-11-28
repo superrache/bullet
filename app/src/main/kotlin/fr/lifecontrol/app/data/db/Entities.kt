@@ -30,7 +30,10 @@ data class HabitEntity(
     @ColumnInfo(name = "archived_at") @Serializable(with = NullableLocalDateSerializer::class) val archivedAt: LocalDate?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
-    /** Objectif calculé depuis la liste « À faire » (absent des exports antérieurs). */
+    /**
+     * Hérité de la v0.4.0 (objectifs « tâches », retirés depuis) : toujours false. Les anciennes valeurs calculées
+     * sont converties en saisies par [MIGRATION_6_7] et à l'import d'une sauvegarde v0.4.0.
+     */
     @ColumnInfo(name = "counts_tasks", defaultValue = "0") val countsTasks: Boolean = false,
 )
 
@@ -165,7 +168,7 @@ data class CardEntity(
 
 /**
  * Élément de la liste « À faire ». [doneOn] est le jour logique où la tâche a été cochée (null = pas faite) ;
- * [archivedAt] la retire de la liste sans l'effacer (elle compte toujours pour les objectifs « tâches »).
+ * [archivedAt] la retire de la liste sans l'effacer.
  */
 @Serializable
 @Entity(tableName = "todo")

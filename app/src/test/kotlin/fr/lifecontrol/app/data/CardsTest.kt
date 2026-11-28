@@ -47,6 +47,23 @@ class CardsTest {
     }
 
     @Test
+    fun tachesCochees_augmententLaChanceDeMonterDUnCran() {
+        assertThat(CardRules.upgradeChance(0)).isEqualTo(0.0)
+        assertThat(CardRules.upgradeChance(3)).isWithin(1e-9).of(0.3)
+        assertThat(CardRules.upgradeChance(12)).isEqualTo(CardRules.MAX_LUCK)
+
+        // Sans tâche : rareté du seul taux de réussite.
+        assertThat((1..50).map { CardRules.rarity(0.2, 0, Random(it)) }.toSet()).containsExactly(CardRarity.COMMON)
+        // Avec le maximum de chance : parfois un cran au-dessus, jamais deux.
+        val boosted = (1..200).map { CardRules.rarity(0.2, 5, Random(it)) }
+        assertThat(boosted.toSet()).containsExactly(CardRarity.COMMON, CardRarity.RARE)
+        assertThat(boosted.count { it == CardRarity.RARE }).isIn(com.google.common.collect.Range.closed(70, 130))
+        assertThat(CardRules.rarity(0.6, 5, Random(1)).ordinal).isAtLeast(CardRarity.RARE.ordinal)
+        // Légendaire : déjà au sommet.
+        assertThat(CardRules.rarity(1.0, 5, Random(1))).isEqualTo(CardRarity.LEGENDARY)
+    }
+
+    @Test
     fun journeeComplete_quandPlusRienNAttend() {
         val score = CardRules.score(listOf(HabitDay(DayStatus.SUCCESS), HabitDay(DayStatus.FAILURE), HabitDay(DayStatus.NEUTRAL)))
         assertThat(score.complete).isTrue()

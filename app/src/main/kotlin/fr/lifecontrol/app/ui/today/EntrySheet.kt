@@ -112,17 +112,6 @@ fun EntrySheet(
                         shape = SegmentedButtonDefaults.itemShape(1, 2),
                     ) { Text(labels.second) }
                 }
-            } else if (habit.countsTasks) {
-                val count = entry?.quantity ?: 0.0
-                Text(
-                    stringResource(R.string.entry_tasks_count, Fmt.value(habit, count)),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    stringResource(R.string.entry_tasks_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             } else {
                 val parsed = quantityText.replace(',', '.').toDoubleOrNull()
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,14 +171,11 @@ fun EntrySheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onOpenHabit) { Text(stringResource(R.string.action_see_habit)) }
                 Spacer(Modifier.weight(1f))
-                // Objectif « tâches » : seuls note et humeur s'effacent, le compte vient de la liste.
-                val clearable = entry != null &&
-                    (!habit.countsTasks || entry.note != null || entry.mood != null || entry.isPause)
-                if (clearable) {
+                if (entry != null) {
                     TextButton(onClick = onClear) { Text(stringResource(R.string.action_clear)) }
                 }
                 Button(onClick = {
-                    val q = if (habit.trackingMode == TrackingMode.BINARY || habit.countsTasks) null else quantityText.replace(',', '.').toDoubleOrNull()
+                    val q = if (habit.trackingMode == TrackingMode.BINARY) null else quantityText.replace(',', '.').toDoubleOrNull()
                     onSave(if (habit.trackingMode == TrackingMode.BINARY) done else null, q, note, mood, trigger)
                 }) { Text(stringResource(R.string.action_save)) }
             }

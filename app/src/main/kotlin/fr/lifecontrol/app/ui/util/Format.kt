@@ -70,11 +70,7 @@ object Fmt {
     /** Valeur d'une habitude dans son unité (« 3 verres », « 1 h 20 »). */
     fun value(habit: Habit, value: Double): String = when (habit.trackingMode) {
         TrackingMode.DURATION -> minutes(value)
-        else -> if (habit.countsTasks) {
-            number(value) + if (value > 1.0) " tâches" else " tâche"
-        } else {
-            listOfNotNull(number(value), habit.unit).joinToString(" ")
-        }
+        else -> listOfNotNull(number(value), habit.unit).joinToString(" ")
     }
 
     /** Jours de la semaine dans l'ordre choisi par l'utilisateur. */

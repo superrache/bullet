@@ -2,7 +2,6 @@ package fr.lifecontrol.app.data.repository
 
 import fr.lifecontrol.app.di.ApplicationScope
 import fr.lifecontrol.domain.eval.HabitHistory
-import fr.lifecontrol.domain.model.Entry
 import fr.lifecontrol.domain.model.Habit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,26 +31,18 @@ data class Journal(
 @Singleton
 class JournalRepository @Inject constructor(
     habitRepository: HabitRepository,
-    todoRepository: TodoRepository,
     settingsRepository: SettingsRepository,
     dateProvider: DateProvider,
     @ApplicationScope scope: CoroutineScope,
 ) {
-    private val entries = combine(habitRepository.entries, todoRepository.todos) { entries, todos ->
-        entries to todos.doneCountByDay()
-    }
-
     val journal: StateFlow<Journal?> = combine(
         habitRepository.habits,
-        entries,
+        habitRepository.entries,
         settingsRepository.settings,
         dateProvider.today,
         habitRepository.triggers,
-    ) { habits, (entries, tasksDone), settings, today, triggers ->
-        val stored = entries.groupBy { it.habitId }
-        val byHabit = habits.associate { h ->
-            h.id to stored[h.id].orEmpty().let { if (h.countsTasks) withTaskCounts(h.id, it, tasksDone) else it }
-        }
+    ) { habits, entries, settings, today, triggers ->
+        val byHabit = entries.groupBy { it.habitId }
         Journal(
             today = today,
             settings = settings,
@@ -66,15 +57,3 @@ class JournalRepository @Inject constructor(
         .stateIn(scope, SharingStarted.Eagerly, null)
 }
 
-/**
- * Objectif « tâches » : la quantité de chaque jour est le nombre de tâches cochées ce jour-là, jamais une saisie.
- * Les entrées enregistrées n'apportent que note, humeur et pause.
- */
-internal fun withTaskCounts(habitId: String, stored: List<Entry>, tasksDone: Map<java.time.LocalDate, Int>): List<Entry> {
-    val byDate = stored.associateBy { it.date }
-    return (byDate.keys + tasksDone.keys).map { date ->
-        val count = tasksDone[date]?.toDouble()
-        byDate[date]?.copy(quantity = count, done = null)
-            ?: Entry(id = "tasks-$habitId-$date", habitId = habitId, date = date, quantity = count)
-    }
-}

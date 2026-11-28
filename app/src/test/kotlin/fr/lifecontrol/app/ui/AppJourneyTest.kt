@@ -216,6 +216,16 @@ open class AppJourneyTest {
             shot("10_today")
             widgetShot("10b_widget")
 
+            // Liste « À faire » : onglet à part, chaque tâche cochée porte chance à la carte du jour.
+            compose.onNodeWithText("À faire").performClick()
+            waitForText("Ajouter une tâche…")
+            compose.onNodeWithText("Ajouter une tâche…").performTextInput("Appeler le dentiste")
+            compose.onNodeWithContentDescription("Ajouter la tâche").performClick()
+            waitForText("Appeler le dentiste")
+            compose.onNodeWithText("Appeler le dentiste").performClick()
+            waitForText("+10 % de chance d'avoir une meilleure carte")
+            shot("10c_todo")
+
             compose.onNodeWithText("Calendrier").performClick()
             waitForText("Toutes")
             shot("11_calendar_month")

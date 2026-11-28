@@ -20,7 +20,7 @@ data class Todo(
     val isDone: Boolean get() = doneOn != null
 }
 
-/** Nombre de tâches cochées par jour (archivées comprises) : valeur des objectifs « tâches ». */
+/** Nombre de tâches cochées par jour (archivées comprises) : chance d'améliorer la carte du jour. */
 fun List<Todo>.doneCountByDay(): Map<LocalDate, Int> =
     mapNotNull { it.doneOn }.groupingBy { it }.eachCount()
 

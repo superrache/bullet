@@ -57,7 +57,6 @@ fun HabitEntity.toDomain(goals: List<GoalEntity>): Habit = Habit(
     archivedAt = archivedAt,
     goals = goals.map { it.toDomain() }.ifEmpty { listOf(Goal(startDate, Frequency.Daily, null)) },
     step = step,
-    countsTasks = countsTasks,
 )
 
 fun EntryEntity.toDomain() = Entry(

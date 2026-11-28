@@ -3,10 +3,12 @@ package fr.lifecontrol.app.ui.navigation
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -19,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -35,6 +38,7 @@ import fr.lifecontrol.app.ui.habit.HabitEditScreen
 import fr.lifecontrol.app.ui.onboarding.OnboardingScreen
 import fr.lifecontrol.app.ui.settings.SettingsScreen
 import fr.lifecontrol.app.ui.today.TodayScreen
+import fr.lifecontrol.app.ui.todo.TodoScreen
 import kotlinx.serialization.Serializable
 
 @Serializable data object OnboardingRoute
@@ -49,6 +53,7 @@ import kotlinx.serialization.Serializable
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
     TODAY(R.string.tab_today, Icons.Rounded.Today),
+    TODO(R.string.tab_todo, Icons.Rounded.Checklist),
     CALENDAR(R.string.tab_calendar, Icons.Rounded.CalendarMonth),
     BADGES(R.string.tab_badges, Icons.Rounded.EmojiEvents),
     DISCOVER(R.string.tab_discover, Icons.Rounded.Explore),
@@ -136,7 +141,8 @@ private fun HomeScreen(navController: NavHostController) {
                         selected = tab == i,
                         onClick = { tab = i },
                         icon = { Icon(t.icon, null) },
-                        label = { Text(stringResource(t.label)) },
+                        // 5 onglets : libellés sur une ligne (« Récompenses » se coupait).
+                        label = { Text(stringResource(t.label), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
                     )
                 }
             }
@@ -152,6 +158,7 @@ private fun HomeScreen(navController: NavHostController) {
                 onOpenHelp = { navController.navigate(HelpRoute) },
                 contentPadding = inner,
             )
+            Tab.TODO -> TodoScreen(contentPadding = inner)
             Tab.CALENDAR -> CalendarScreen(
                 onOpenDay = { navController.navigate(DayRoute(it.toString())) },
                 onOpenHabit = { navController.navigate(HabitDetailRoute(it)) },

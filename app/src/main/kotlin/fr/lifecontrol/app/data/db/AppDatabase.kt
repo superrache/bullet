@@ -20,7 +20,7 @@ class Converters {
         ReminderEntity::class, BadgeUnlockEntity::class, ContentReadEntity::class,
         CardEntity::class, TodoEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

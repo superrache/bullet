@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -65,16 +66,37 @@ object CardRules {
         }
         return DayScore(successes, total, complete && total > 0)
     }
+
+    /** Chaque tâche « À faire » cochée dans la journée ajoute cette chance d'améliorer la carte du jour… */
+    const val LUCK_PER_TASK = 0.10
+
+    /** … dans cette limite. */
+    const val MAX_LUCK = 0.50
+
+    /** Chance que la carte du jour monte d'un cran de rareté, selon le nombre de tâches cochées ce jour-là. */
+    fun upgradeChance(tasksDone: Int): Double = (tasksDone * LUCK_PER_TASK).coerceIn(0.0, MAX_LUCK)
+
+    /**
+     * Rareté de la carte du jour : fixée par le taux de réussite, puis, avec une chance qui grandit avec les tâches
+     * cochées ce jour-là ([upgradeChance]), un cran au-dessus (commune → rare, rare → légendaire).
+     */
+    fun rarity(rate: Double, tasksDone: Int, random: Random): CardRarity {
+        val base = CardRarity.forSuccessRate(rate)
+        val better = CardRarity.entries.getOrNull(base.ordinal + 1) ?: return base
+        return if (random.nextDouble() < upgradeChance(tasksDone)) better else base
+    }
 }
 
 /**
  * Carte du jour : une carte par jour, quoi qu'il arrive, dès que toutes les habitudes du jour sont renseignées
- * (ou le lendemain, avec le bilan final, si la journée est restée incomplète). Sa rareté dépend du taux de réussite.
+ * (ou le lendemain, avec le bilan final, si la journée est restée incomplète). Sa rareté dépend du taux de réussite,
+ * avec une chance de mieux selon les tâches « À faire » cochées ce jour-là avant le tirage ([CardRules.rarity]).
  * Elle est générée en direct depuis Wikipédia ; hors connexion, elle reste « à récupérer » et sera générée plus tard.
  */
 @Singleton
 class CardService @Inject constructor(
     journalRepository: JournalRepository,
+    todoRepository: TodoRepository,
     db: AppDatabase,
     private val generator: CardGenerator,
     private val images: CardImageStore,
@@ -104,7 +126,9 @@ class CardService @Inject constructor(
 
     init {
         scope.launch {
-            journalRepository.journal.filterNotNull().collectLatest { journal ->
+            combine(journalRepository.journal.filterNotNull(), todoRepository.todos) { journal, todos ->
+                journal to todos.doneCountByDay()
+            }.collectLatest { (journal, tasksDone) ->
                 fun scoreOf(day: LocalDate) = CardRules.score(
                     journal.habits.filter { it.isActiveOn(day) }.map { h ->
                         HabitDay(
@@ -119,8 +143,8 @@ class CardService @Inject constructor(
                 val todayScore = scoreOf(journal.today)
                 withContext(NonCancellable) {
                     // La veille : bilan définitif, même si elle n'a pas été complétée.
-                    if (yesterdayScore.total > 0) award(yesterday, yesterdayScore.rate)
-                    if (todayScore.complete) award(journal.today, todayScore.rate)
+                    if (yesterdayScore.total > 0) award(yesterday, yesterdayScore.rate, tasksDone[yesterday] ?: 0)
+                    if (todayScore.complete) award(journal.today, todayScore.rate, tasksDone[journal.today] ?: 0)
                 }
             }
         }
@@ -130,12 +154,13 @@ class CardService @Inject constructor(
         }
     }
 
-    private suspend fun award(day: LocalDate, rate: Double) = awardMutex.withLock {
+    private suspend fun award(day: LocalDate, rate: Double, tasksDone: Int) = awardMutex.withLock {
+        if (cardDao.get(CardEntity.dailyId(day.toString())) != null) return@withLock
         val card = CardEntity(
             id = CardEntity.dailyId(day.toString()),
             day = day.toString(),
             source = "day",
-            rarity = CardRarity.forSuccessRate(rate).name,
+            rarity = CardRules.rarity(rate, tasksDone, random).name,
             successRate = rate,
             createdAt = System.currentTimeMillis(),
         )

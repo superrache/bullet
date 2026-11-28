@@ -101,7 +101,8 @@ class ExportRepository @Inject constructor(
 
     suspend fun import(exported: ExportFile, mode: ImportMode) {
         // Sauvegarde antérieure à la fusion de modèles (ex. « Viande ») : on la rattache au modèle actuel.
-        val file = exported.copy(habits = exported.habits.map { it.copy(templateId = canonicalTemplateId(it.templateId)) })
+        val file = exported.withLegacyTaskCounts()
+            .let { f -> f.copy(habits = f.habits.map { it.copy(templateId = canonicalTemplateId(it.templateId)) }) }
         db.withTransaction {
             when (mode) {
                 ImportMode.REPLACE -> replace(file)
@@ -182,4 +183,30 @@ class ExportRepository @Inject constructor(
     companion object {
         const val SCHEMA_VERSION = 1
     }
+}
+
+/**
+ * Sauvegarde v0.4.0 : les objectifs « tâches » deviennent des objectifs « nombre » classiques, le compte des tâches
+ * cochées chaque jour étant enregistré comme saisie (comme le fait [fr.lifecontrol.app.data.db.MIGRATION_6_7]).
+ */
+internal fun ExportFile.withLegacyTaskCounts(): ExportFile {
+    val legacy = habits.filter { it.countsTasks }
+    if (legacy.isEmpty()) return this
+    val doneByDay = todos.mapNotNull { it.doneOn }.groupingBy { it }.eachCount()
+    val converted = legacy.flatMap { habit ->
+        val stored = entries.filter { it.habitId == habit.id }.associateBy { it.date }
+        (stored.keys + doneByDay.keys).map { date ->
+            val quantity = doneByDay[date]?.toDouble()
+            stored[date]?.copy(quantity = quantity, done = null) ?: EntryEntity(
+                id = "tasks-${habit.id}-$date", habitId = habit.id, date = date, done = null, quantity = quantity,
+                isPause = false, note = null, mood = null, triggerId = null,
+                createdAt = habit.updatedAt, updatedAt = habit.updatedAt,
+            )
+        }
+    }
+    val legacyIds = legacy.map { it.id }.toSet()
+    return copy(
+        habits = habits.map { if (it.countsTasks) it.copy(countsTasks = false) else it },
+        entries = entries.filter { it.habitId !in legacyIds } + converted,
+    )
 }

@@ -8,13 +8,11 @@ import com.google.common.truth.Truth.assertThat
 import fr.lifecontrol.app.ui.theme.BulletTheme
 import fr.lifecontrol.app.ui.today.HabitCard
 import fr.lifecontrol.app.ui.today.HabitCardState
-import fr.lifecontrol.app.ui.today.TodoSection
+import fr.lifecontrol.app.ui.todo.TodoContent
+import fr.lifecontrol.app.ui.todo.TodoLuck
+import fr.lifecontrol.app.ui.todo.TodoUiState
+import fr.lifecontrol.app.data.repository.CardRules
 import fr.lifecontrol.app.data.repository.Todo
-import fr.lifecontrol.domain.model.Entry
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import fr.lifecontrol.domain.model.DayStatus
 import fr.lifecontrol.domain.model.Direction
@@ -82,36 +80,26 @@ class HabitCardTest {
     @Test
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")
     @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
-    fun tasksHabit_showsComputedCount_andTodoSectionToggles() {
+    fun todoTab_showsLuckAndToggles() {
         val day = LocalDate.of(2026, 11, 28)
-        val tasks = habit(Direction.START, TrackingMode.QUANTITY, 3.0).copy(name = "Avancer sur ma liste", emoji = "✅", unit = "tâches", countsTasks = true)
         var toggled: Todo? = null
         val todos = listOf(
             Todo("1", "Appeler le dentiste", doneOn = day, archived = false),
             Todo("2", "Ranger le garage", doneOn = null, archived = false),
         )
+        val state = TodoUiState(
+            today = day, todos = todos, archived = listOf(Todo("3", "Vieux truc", day.minusDays(2), archived = true)),
+            luck = TodoLuck(doneToday = 2, chance = CardRules.upgradeChance(2), cardDrawn = false, hasHabits = true),
+        )
         compose.setContent {
             BulletTheme {
-                Column(Modifier.padding(16.dp)) {
-                    HabitCard(
-                        state = HabitCardState(
-                            tasks, DayStatus.PENDING, Entry("e", "h", day, quantity = 1.0), Streak(0, 0, StreakUnit.DAYS), 1f / 3, threshold = 3.0,
-                        ),
-                        reorderMode = false, onOpen = {}, onDone = {}, onIncrement = {}, onMove = {},
-                    )
-                    TodoSection(
-                        todos = todos, archivedCount = 2, onAdd = {}, onToggle = { toggled = it }, onArchive = {},
-                        onArchiveDone = {}, onOpenArchive = {}, modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
+                TodoContent(state, onAdd = {}, onToggle = { toggled = it }, onArchive = {}, onArchiveDone = {}, onOpenArchive = {})
             }
         }
-        compose.onNodeWithText("≥ 3 tâches · tous les jours").assertExists()
-        compose.onNodeWithText("1 / 3").assertExists()
-        compose.onNodeWithContentDescription("Augmenter").assertDoesNotExist()
+        compose.onNodeWithText("+20 % de chance d'avoir une meilleure carte").assertExists()
         compose.onNodeWithText("Archiver les faites (1)").assertExists()
-        compose.onNodeWithText("Archives (2)").assertExists()
-        captureScreenRoboImage("build/outputs/roborazzi/todo_section.png")
+        compose.onNodeWithText("Archives (1)").assertExists()
+        captureScreenRoboImage("build/outputs/roborazzi/todo_tab.png")
         compose.onNodeWithText("Ranger le garage").performClick()
         assertThat(toggled?.id).isEqualTo("2")
     }
