@@ -30,6 +30,7 @@ import androidx.navigation.toRoute
 import fr.lifecontrol.app.R
 import fr.lifecontrol.app.ui.badges.BadgesScreen
 import fr.lifecontrol.app.ui.calendar.CalendarScreen
+import fr.lifecontrol.app.ui.cards.CardTradeScreen
 import fr.lifecontrol.app.ui.discover.ArticleScreen
 import fr.lifecontrol.app.ui.discover.CatalogScreen
 import fr.lifecontrol.app.ui.discover.HelpScreen
@@ -50,6 +51,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArticleRoute(val templateId: String)
 @Serializable data object HelpRoute
 @Serializable data object SettingsRoute
+@Serializable data object CardTradeRoute
 
 private enum class Tab(val label: Int, val icon: ImageVector) {
     TODO(R.string.tab_todo, Icons.Rounded.Checklist),
@@ -124,6 +126,7 @@ fun AppNavigation(onboardingDone: Boolean, navController: NavHostController = re
             )
         }
         composable<HelpRoute> { HelpScreen(onBack = { navController.popBackStack() }) }
+        composable<CardTradeRoute> { CardTradeScreen(onBack = { navController.popBackStack() }) }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { navController.popBackStack() }, onOpenHelp = { navController.navigate(HelpRoute) })
         }
@@ -164,7 +167,7 @@ private fun HomeScreen(navController: NavHostController) {
                 onOpenHabit = { navController.navigate(HabitDetailRoute(it)) },
                 contentPadding = inner,
             )
-            Tab.BADGES -> BadgesScreen(contentPadding = inner)
+            Tab.BADGES -> BadgesScreen(contentPadding = inner, onTrade = { navController.navigate(CardTradeRoute) })
             Tab.DISCOVER -> CatalogScreen(
                 pickMode = false,
                 onOpenTemplate = { navController.navigate(ArticleRoute(it)) },

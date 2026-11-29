@@ -107,6 +107,7 @@ fun badgeDescription(badge: BadgeView): String {
 @Composable
 fun BadgesScreen(
     contentPadding: PaddingValues = PaddingValues(),
+    onTrade: () -> Unit = {},
     viewModel: BadgesViewModel = hiltViewModel(),
     cardsViewModel: CardsViewModel = hiltViewModel(),
 ) {
@@ -149,7 +150,7 @@ fun BadgesScreen(
                 beyondViewportPageCount = 1,
             ) { page ->
             if (page == 1) {
-                CardsCollection(cards, generatingCards, cardsViewModel::retry, gridPadding)
+                CardsCollection(cards, generatingCards, cardsViewModel::retry, gridPadding, onTrade)
             } else LazyVerticalGrid(
                 columns = GridCells.Adaptive(108.dp),
                 contentPadding = gridPadding,

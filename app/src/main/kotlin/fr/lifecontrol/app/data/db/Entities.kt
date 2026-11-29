@@ -135,7 +135,7 @@ data class ContentReadEntity(
 data class CardEntity(
     @PrimaryKey val id: String,
     val day: String,
-    /** « day » (carte du jour) ou « debug ». */
+    /** « day » (carte du jour), « trade » (reçue lors d'un échange) ou « debug ». */
     val source: String,
     /** COMMON, RARE ou LEGENDARY : fixée au gain, d'après le taux de réussite du jour. */
     val rarity: String,
@@ -159,10 +159,16 @@ data class CardEntity(
 ) {
     val isReady: Boolean get() = status == STATUS_READY && title != null
 
+    /** Carte donnée lors d'un échange : gardée comme trace (la carte du jour n'est pas réattribuée), jamais affichée. */
+    val isTraded: Boolean get() = status == STATUS_TRADED
+
     companion object {
         const val STATUS_PENDING = "PENDING"
         const val STATUS_READY = "READY"
+        const val STATUS_TRADED = "TRADED"
+        const val SOURCE_TRADE = "trade"
         fun dailyId(day: String) = "day-$day"
+        fun tradeId(uuid: String) = "trade-$uuid"
     }
 }
 

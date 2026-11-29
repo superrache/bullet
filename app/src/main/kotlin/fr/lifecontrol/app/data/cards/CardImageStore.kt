@@ -35,6 +35,8 @@ class CardImageStore @Inject constructor(@ApplicationContext context: Context) {
         if (!f.exists()) null else decode(f.readBytes(), maxWidth)
     }
 
+    suspend fun delete(cardId: String) = withContext(Dispatchers.IO) { file(cardId).delete() }
+
     /** Supprime les images des cartes qui n'existent plus (import, remise à zéro). */
     suspend fun keepOnly(ids: Set<String>) = withContext(Dispatchers.IO) {
         dir.listFiles()?.filter { it.nameWithoutExtension !in ids || it.extension != "jpg" }?.forEach { it.delete() }

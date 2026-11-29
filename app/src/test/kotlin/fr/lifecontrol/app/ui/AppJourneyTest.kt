@@ -256,6 +256,19 @@ open class AppJourneyTest {
             waitForText("Une carte par jour")
             shot("14d_cards")
 
+            // Échange de cartes (F-18c) : choix du rôle, puis QR de l'offre.
+            compose.onNodeWithText("Échanger ou offrir une carte").performClick()
+            waitForText("Offrir une carte")
+            shot("14e_trade_start")
+            compose.onNodeWithText("Offrir une carte").performClick()
+            val title = cardService.cards.value.first { it.isReady }.title!!
+            waitForText(title)
+            compose.onNodeWithText(title).performClick()
+            waitForText("La carte que tu offres")
+            shot("14f_trade_gift")
+            repeat(3) { compose.onNodeWithContentDescription("Retour").performClick() }
+            waitForText("Une carte par jour")
+
             compose.onNodeWithText("Découvrir").performClick()
             waitForText("Besoin d'aide")
             shot("15_discover")

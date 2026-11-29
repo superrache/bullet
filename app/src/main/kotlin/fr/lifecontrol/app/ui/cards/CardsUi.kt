@@ -37,7 +37,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -125,7 +129,8 @@ fun rarityLabel(rarity: CardRarity): String = stringResource(
 
 @Composable
 private fun cardOrigin(card: CardEntity): String =
-    if (card.successRate < 0) stringResource(R.string.card_debug)
+    if (card.source == CardEntity.SOURCE_TRADE) stringResource(R.string.card_traded)
+    else if (card.successRate < 0) stringResource(R.string.card_debug)
     else stringResource(R.string.card_day_rate, (card.successRate * 100).roundToInt())
 
 @Composable
@@ -147,6 +152,7 @@ fun CardsCollection(
     generating: Set<String>,
     onRetry: (String) -> Unit,
     contentPadding: PaddingValues,
+    onTrade: () -> Unit = {},
 ) {
     var theme by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<CardEntity?>(null) }
@@ -186,6 +192,14 @@ fun CardsCollection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (ready.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    FilledTonalButton(onClick = onTrade) {
+                        Icon(Icons.Rounded.SwapHoriz, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.cards_trade))
+                    }
+                }
                 if (themes.size > 1) {
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -405,7 +419,11 @@ fun CardRevealDialog(
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        if (card.source == "debug") stringResource(R.string.card_debug) else stringResource(R.string.card_of_the_day),
+                        when (card.source) {
+                            "debug" -> stringResource(R.string.card_debug)
+                            CardEntity.SOURCE_TRADE -> stringResource(R.string.card_received)
+                            else -> stringResource(R.string.card_of_the_day)
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,

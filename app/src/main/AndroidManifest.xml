@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Uniquement pour tirer les cartes à collectionner sur Wikipédia / Wikimedia Commons (HTTPS). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Uniquement pour scanner les QR d'échange de cartes (F-18c), demandée au premier scan. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Pour ouvrir le composeur téléphonique et les sites d'aide (F-21). -->
     <queries>

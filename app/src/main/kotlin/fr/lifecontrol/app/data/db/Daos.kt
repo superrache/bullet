@@ -140,7 +140,8 @@ interface BadgeDao {
 
 @Dao
 interface CardDao {
-    @Query("SELECT * FROM card ORDER BY day DESC, created_at DESC")
+    /** La collection : sans les cartes données lors d'un échange. */
+    @Query("SELECT * FROM card WHERE status != 'TRADED' ORDER BY day DESC, created_at DESC")
     fun observeAll(): Flow<List<CardEntity>>
 
     @Query("SELECT * FROM card")

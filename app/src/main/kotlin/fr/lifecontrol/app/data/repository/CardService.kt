@@ -2,7 +2,10 @@ package fr.lifecontrol.app.data.repository
 
 import fr.lifecontrol.app.data.cards.CardGenerator
 import fr.lifecontrol.app.data.cards.CardImageStore
+import fr.lifecontrol.app.data.cards.TradeCard
+import fr.lifecontrol.app.data.content.CardThemeRepository
 import fr.lifecontrol.app.data.content.CardRarity
+import androidx.room.withTransaction
 import fr.lifecontrol.app.data.db.AppDatabase
 import fr.lifecontrol.app.data.db.CardEntity
 import fr.lifecontrol.app.di.ApplicationScope
@@ -33,6 +36,17 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
+
+sealed interface TradeOutcome {
+    /** [receivedId] null : don, rien reçu en retour. */
+    data class Done(val receivedId: String?) : TradeOutcome
+
+    /** La carte à donner n'est plus dans la collection (déjà échangée, données importées entre-temps…). */
+    data object CardGone : TradeOutcome
+
+    /** La carte à recevoir est déjà dans la collection. */
+    data object AlreadyOwned : TradeOutcome
+}
 
 /** Statut d'une habitude pour un jour, avec ce qu'il faut pour le compter. */
 data class HabitDay(val status: DayStatus, val weekly: Boolean = false, val passive: Boolean = false)
@@ -97,9 +111,10 @@ object CardRules {
 class CardService @Inject constructor(
     journalRepository: JournalRepository,
     todoRepository: TodoRepository,
-    db: AppDatabase,
+    private val db: AppDatabase,
     private val generator: CardGenerator,
     private val images: CardImageStore,
+    private val themes: CardThemeRepository,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     private val cardDao = db.cardDao()
@@ -149,7 +164,7 @@ class CardService @Inject constructor(
             }
         }
         scope.launch {
-            images.keepOnly(cardDao.getAll().map { it.id }.toSet())
+            images.keepOnly(cardDao.getAll().filter { !it.isTraded }.map { it.id }.toSet())
             retryPending()
         }
     }
@@ -173,7 +188,7 @@ class CardService @Inject constructor(
     /** Génère les cartes restées à récupérer (au démarrage, au retour dans l'application, ou à la demande). */
     fun retryPending() {
         scope.launch {
-            cardDao.getAll().filter { !it.isReady }.forEach { generate(it.id, revealWhenReady = it.id in _failed.value) }
+            cardDao.getAll().filter { !it.isReady && !it.isTraded }.forEach { generate(it.id, revealWhenReady = it.id in _failed.value) }
         }
     }
 
@@ -188,14 +203,19 @@ class CardService @Inject constructor(
         try {
             generateMutex.withLock {
                 val card = cardDao.get(cardId) ?: return
-                if (card.isReady) return
-                val owned = cardDao.getAll().filter { it.isReady }.flatMap { listOfNotNull(it.qid, it.title) }.toSet()
-                val g = generator.generate(CardRarity.parse(card.rarity), owned, random)
+                if (card.isReady || card.isTraded) return
+                val g = if (card.source == CardEntity.SOURCE_TRADE && card.title != null) {
+                    // Carte reçue lors d'un échange : on sait déjà laquelle, il reste à la récupérer.
+                    generator.fetch(card.title, card.themeId)
+                } else {
+                    val owned = cardDao.getAll().filter { it.isReady }.flatMap { listOfNotNull(it.qid, it.title) }.toSet()
+                    generator.generate(CardRarity.parse(card.rarity), owned, random)
+                }
                 images.save(cardId, g.imageBytes)
                 cardDao.update(
                     card.copy(
                         status = CardEntity.STATUS_READY, qid = g.qid, title = g.title, themeId = g.themeId,
-                        themeLabel = g.themeLabel, summary = g.summary, text = g.text, url = g.url, views = g.views,
+                        themeLabel = g.themeLabel.ifBlank { card.themeLabel }, summary = g.summary, text = g.text, url = g.url, views = g.views,
                         imageUrl = g.imageUrl, imageArtist = g.imageArtist, imageLicense = g.imageLicense,
                         imageLicenseUrl = g.imageLicenseUrl, imagePage = g.imagePage,
                     ),
@@ -219,6 +239,48 @@ class CardService @Inject constructor(
         } catch (e: IOException) {
             null
         }
+    }
+
+    /** Déjà dans la collection (tirée ou à récupérer) ? */
+    suspend fun owns(card: TradeCard): Boolean = cardDao.getAll().any { !it.isTraded && card.sameAs(it) }
+
+    /**
+     * Échange (F-18c) : donne [givenId] et reçoit [received], en une transaction. L'un des deux peut manquer :
+     * un don (rien reçu en retour) ou un cadeau reçu (rien donné). La carte donnée reste comme trace
+     * (statut TRADED) ; la carte reçue est récupérée sur Wikipédia (ou plus tard, hors connexion).
+     */
+    suspend fun trade(givenId: String?, received: TradeCard?): TradeOutcome {
+        require(givenId != null || received != null)
+        val result = awardMutex.withLock {
+            db.withTransaction {
+                val given = givenId?.let { cardDao.get(it) }
+                if (givenId != null && (given == null || !given.isReady)) return@withTransaction TradeOutcome.CardGone
+                if (received != null && cardDao.getAll().any { !it.isTraded && it.id != givenId && received.sameAs(it) }) {
+                    return@withTransaction TradeOutcome.AlreadyOwned
+                }
+                given?.let { cardDao.update(it.copy(status = CardEntity.STATUS_TRADED)) }
+                if (received == null) return@withTransaction TradeOutcome.Done(null)
+                val card = CardEntity(
+                    id = CardEntity.tradeId(UUID.randomUUID().toString()),
+                    day = LocalDate.now().toString(),
+                    source = CardEntity.SOURCE_TRADE,
+                    rarity = CardRarity.parse(received.rarity).name,
+                    successRate = -1.0,
+                    createdAt = System.currentTimeMillis(),
+                    qid = received.qid,
+                    title = received.title,
+                    themeId = received.themeId,
+                    themeLabel = received.themeId?.let(themes::theme)?.displayName,
+                )
+                cardDao.insert(card)
+                TradeOutcome.Done(card.id)
+            }
+        }
+        if (result is TradeOutcome.Done) {
+            givenId?.let { images.delete(it) }
+            result.receivedId?.let { scope.launch { generate(it) } }
+        }
+        return result
     }
 
     /** Débogage : une carte de la rareté voulue, tout de suite (hors carte du jour). */

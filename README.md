@@ -48,6 +48,8 @@ app/           Android : Room, DataStore, Hilt, WorkManager, Compose (Material 3
 - `CardService` attribue une carte à collectionner par jour (rareté selon le taux de réussite) ; `CardGenerator` la tire
   en direct sur Wikipédia (seul accès réseau de l'application). Les sujets sont dans `assets/cards/themes.json`,
   vérifiables avec `python3 tools/cards/check_themes.py`.
+- Échange et don de cartes (F-18c) : QR codes croisés, sans réseau (`TradeProtocol` pour le contenu des QR, `CardService.trade`
+  pour l'échange, `ui/cards/TradeScreen` + `Qr.kt` pour l'écran, le scanner CameraX et ZXing, sans Google Play Services).
 - Le contenu (24 habitudes documentées, badges, services d'aide, messages) est dans `catalog.json` ; une
   traduction se fait en ajoutant `assets/catalog/<langue>/catalog.json` et `values-<langue>/strings.xml`.
 
@@ -60,6 +62,7 @@ app/           Android : Room, DataStore, Hilt, WorkManager, Compose (Material 3
 | `ExportRepositoryTest` | export → suppression → import, fusion « le plus récent gagne », fichiers invalides |
 | `ReminderSchedulerTest` | calcul du prochain rappel, jour logique (RG-02) |
 | `HabitCardTest` | carte de saisie rapide (Compose) |
+| `CardsTest`, `CardTradeTest`, `TradeProtocolTest` | cartes à collectionner : rareté, tirage (Wikipédia simulé), échange (QR, doublons, trace) |
 | `AppJourneyTest` | parcours réel (Hilt + Room + catalogue) : onboarding, saisie, badge, calendrier, badges, fiches — avec captures |
 
 ## Publier une version

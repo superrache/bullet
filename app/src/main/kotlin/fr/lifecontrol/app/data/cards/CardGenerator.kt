@@ -96,13 +96,27 @@ class CardGenerator @Inject constructor(
         val ordered = orderForRarity(candidates.sortedByDescending { it.views }, rarity, random)
         val images = fetchImageInfo(ordered.map { it.image })
         val chosen = ordered.firstOrNull { images[it.image.normalizeFile()] != null } ?: return null
-        val image = images.getValue(chosen.image.normalizeFile())
+        return build(chosen, images.getValue(chosen.image.normalizeFile()), theme.id, theme.displayName)
+    }
+
+    /**
+     * Carte d'un article donné (reçue lors d'un échange, F-18c) : mêmes requêtes qu'un tirage, sans le tirage.
+     * @throws IOException hors connexion, ou si l'article n'existe plus ou n'a plus d'image libre.
+     */
+    suspend fun fetch(title: String, themeId: String?): GeneratedCard {
+        val article = fetchArticles(listOf(title)).firstOrNull() ?: throw NoCardAvailableException()
+        val image = fetchImageInfo(listOf(article.image))[article.image.normalizeFile()] ?: throw NoCardAvailableException()
+        val theme = themeId?.let(themeRepository::theme)
+        return build(article, image, theme?.id ?: themeId.orEmpty(), theme?.displayName.orEmpty())
+    }
+
+    private suspend fun build(chosen: Article, image: ImageInfo, themeId: String, themeLabel: String): GeneratedCard {
         val bytes = http.get(image.thumbUrl)
         return GeneratedCard(
             qid = chosen.qid,
             title = chosen.title,
-            themeId = theme.id,
-            themeLabel = theme.displayName,
+            themeId = themeId,
+            themeLabel = themeLabel,
             summary = chosen.description,
             text = chosen.extract,
             url = chosen.url,
